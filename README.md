@@ -4,15 +4,15 @@
 
 Track herbs and ore at once, and get a ping for every new node, rare and treasure on your minimap.
 
-- **Swaps** Find Herbs and Find Minerals as you ride
-- **Pings** once for each new node
-- **Flags** rares, treasures and GatherMate2 spots
+- Swaps Find Herbs and Find Minerals as you ride
+- Pings once for each new node
+- Flags rares, treasures and GatherMate2 spots
 
 ## Why use it
 
-- **Both gathering tracks on one minimap.** No more switching by hand between Herbalism and Mining.
-- **Never ride past a node.** Each node pings once, and a cluster pings once.
-- **Quiet when it should be.** Silent on flight paths, in combat and while dead.
+- Both gathering tracks on one minimap. No more switching by hand between Herbalism and Mining.
+- Never ride past a node. Each node pings once, and a cluster pings once.
+- Quiet when it should be. Silent on flight paths, in combat and while dead.
 
 ## Features
 
@@ -31,13 +31,9 @@ Track herbs and ore at once, and get a ping for every new node, rare and treasur
 
 ## Minimap button and commands
 
-- **Left-click** or `/tra`: settings
-- **Middle-click** or `/tra swap`: start swapping
-- **Right-click**: pause alerts
+- Left-click or `/tra`: settings
+- Middle-click or `/tra swap`: start swapping
+- Right-click: pause alerts
 - `/tra status` says whether alerts are on and why the swap waits
 - `/tra test` plays the alert
 - `/tra minimap` hides or shows the minimap button
-
-## Requirements
-
-- Nothing. GatherMate2 is optional.
