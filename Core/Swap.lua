@@ -1,7 +1,7 @@
 local addonName, ns = ...
 
 local TICK = 0.5
-local NEEDS_SPELLS = "needs Find Herbs and Find Minerals"
+local NEEDS_SPELLS = "needs two ticked tracking spells this character knows"
 
 -- A timed swap that does not read as active this long after SetTracking counts as dropped. It stays under
 -- the 2 s interval, so the check always runs before the next swap.
@@ -14,11 +14,16 @@ ns.SWAP_COOLDOWN = "on cooldown"
 -- Blizzard answers ADDON_ACTION_FORBIDDEN with a popup whose first button disables the addon and reloads.
 local FORBIDDEN_HINT = " Choose Ignore in Blizzard's warning."
 
--- Both ranks the Forever client knows, as listed in Blizzard's tracking menu (Mainline/Minimap.lua).
+-- Both ranks the Forever client knows, as listed in Blizzard's tracking menu (Mainline/Minimap.lua), share one key so
+-- a choice holds on every character. Every other tracking spell, such as a hunter's, is keyed by its spell ID.
 local KIND_BY_SPELL = { [2383] = "herb", [8387] = "herb", [2580] = "ore", [8388] = "ore" }
 
+local function TrackingKey(spellID)
+  return KIND_BY_SPELL[spellID] or spellID
+end
+
 -- Blizzard's movement and steering bindings (Bindings_Camelot.xml), the player's own input in input mode.
--- A key that starts travel may still read speed 0 inside its own press (UNVERIFIED), so those skip the
+-- A key that starts travel may not read as moving inside its own press (UNVERIFIED), so those skip the
 -- standing-still guard. Turning, jumping and clicks do not move the player on their own.
 local INPUT_FUNCTIONS = {
   { name = "MoveForwardStart", startsMoving = true },
@@ -38,28 +43,41 @@ local lastSwap = 0
 local swapping = false
 local inputMode = false
 local blocked = false
-local pendingKind, pendingAt, misses = nil, 0, 0
+local pendingKey, pendingAt, misses = nil, 0, 0
 
--- Indices can shift when the player learns or forgets a tracking spell, so every look starts afresh.
--- Only spell tracking counts: one spell is active at a time, while the townsfolk filters are not spells.
+-- Indices can shift when the player learns or forgets a tracking spell, so every look starts afresh. Only spell
+-- tracking counts: one spell is active at a time, while the townsfolk filters are not spells. Returns each known
+-- spell once, in the tracking menu's order, and the active one.
 function ns.ReadTracking()
-  local found, active = {}, nil
+  local spells, seen, active = {}, {}, nil
   for index = 1, C_Minimap.GetNumTrackingTypes() do
     local info = C_Minimap.GetTrackingInfo(index)
-    if info and info.type == "spell" then
-      info.index = index
-      local kind = KIND_BY_SPELL[info.spellID] or "other"
-      found[kind] = found[kind] or info
+    if info and info.type == "spell" and info.spellID then
+      info.index, info.key = index, TrackingKey(info.spellID)
+      if not seen[info.key] then
+        seen[info.key] = true
+        spells[#spells + 1] = info
+      end
       if info.active then active = info end
     end
   end
-  return found, active
+  return spells, active
 end
 
--- Herbs come first when neither is on, otherwise the type that is off.
-local function NextKind(active)
-  local kind = active and KIND_BY_SPELL[active.spellID]
-  return kind == "herb" and "ore" or "herb"
+local function TickedSpells(spells)
+  local ticked = {}
+  for _, info in ipairs(spells) do
+    if ns.db.swapTracking[info.key] then ticked[#ticked + 1] = info end
+  end
+  return ticked
+end
+
+-- The ticked spell after the active one in menu order, wrapping round, or the first when none of them is on.
+local function NextSpell(ticked, active)
+  for position, info in ipairs(ticked) do
+    if active and info.key == active.key then return ticked[position % #ticked + 1] end
+  end
+  return ticked[1]
 end
 
 local function IsCasting()
@@ -88,10 +106,10 @@ end
 
 -- The first rule that holds names why the swap waits. A fixed order keeps the tooltip and /tra status
 -- naming the same reason.
-local function WaitReason(found, active, target, startsMoving)
+local function WaitReason(ticked, active, target, startsMoving)
   if blocked then return "Blizzard blocks it until you type /reload" end
-  if not (found.herb and found.ore) then return NEEDS_SPELLS end
-  if active and not KIND_BY_SPELL[active.spellID] then return "another tracking is on" end
+  if #ticked < 2 then return NEEDS_SPELLS end
+  if active and not ns.db.swapTracking[active.key] then return "another tracking is on" end
   if InCombatLockdown() or UnitAffectingCombat("player") then return "in combat" end
   if UnitIsDeadOrGhost("player") then return "dead or a ghost" end
   if UnitOnTaxi("player") then return "on a flight" end
@@ -105,9 +123,10 @@ local function WaitReason(found, active, target, startsMoving)
 end
 
 function ns.SwapWaitReason(startsMoving)
-  local found, active = ns.ReadTracking()
-  local target = found[NextKind(active)]
-  return WaitReason(found, active, target, startsMoving), target
+  local spells, active = ns.ReadTracking()
+  local ticked = TickedSpells(spells)
+  local target = NextSpell(ticked, active)
+  return WaitReason(ticked, active, target, startsMoving), target
 end
 
 function ns.SwapRunsOnInput()
@@ -132,7 +151,7 @@ local function TrySwap(startsMoving)
 
   -- Only a timed swap is checked, and the expectation is set first because the cast event confirming it may
   -- arrive inside the call. A block inside the call moves the swap to input mode, which clears it again.
-  if not inputMode then pendingKind, pendingAt = KIND_BY_SPELL[target.spellID], lastSwap end
+  if not inputMode then pendingKey, pendingAt = target.key, lastSwap end
   swapping = true
   C_Minimap.SetTracking(target.index, true)
   swapping = false
@@ -146,7 +165,7 @@ end
 
 local function EnterInputMode(line)
   inputMode = true
-  pendingKind = nil
+  pendingKey = nil
   if ticker then ticker:Cancel() end
   ticker = nil
 
@@ -159,19 +178,19 @@ end
 -- The tracking mirror can lag the cast, so the cast event confirms a timed swap first. The spell ID is secret
 -- while casts are restricted, and a secret confirms nothing.
 local function OnCastSucceeded(spellID)
-  if pendingKind and ns.CanAccess(spellID) and KIND_BY_SPELL[spellID] == pendingKind then
-    pendingKind, misses = nil, 0
+  if pendingKey and ns.CanAccess(spellID) and TrackingKey(spellID) == pendingKey then
+    pendingKey, misses = nil, 0
   end
 end
 
 -- The client might drop a timed SetTracking without a block event (UNVERIFIED), which would leave the swap
 -- silently idle. A timed swap that has not taken is a miss, and misses in a row count as a block.
 local function CheckTaken()
-  if not pendingKind or GetTime() - pendingAt < TAKE_TIME then return end
+  if not pendingKey or GetTime() - pendingAt < TAKE_TIME then return end
 
   local _, active = ns.ReadTracking()
-  local took = active and KIND_BY_SPELL[active.spellID] == pendingKind
-  pendingKind = nil
+  local took = active and active.key == pendingKey
+  pendingKey = nil
   misses = took and 0 or misses + 1
   if misses >= MISSES_TO_BLOCK then
     EnterInputMode("Timed swaps did not take, so the swap now runs on your movement keys.")
@@ -216,7 +235,7 @@ events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 function ns.ApplySwap()
   local wanted = ns.db.swap and not inputMode
   if wanted and not ticker then
-    pendingKind, misses = nil, 0
+    pendingKey, misses = nil, 0
     ticker = C_Timer.NewTicker(TICK, OnTick)
   elseif not wanted and ticker then
     ticker:Cancel()
@@ -224,7 +243,7 @@ function ns.ApplySwap()
   end
 end
 
--- The setting is account-wide, so it turns on even for a character without both spells, and says why it
+-- The setting is account-wide, so it turns on even for a character without two ticked spells, and says why it
 -- waits there.
 function ns.ToggleSwap()
   ns.db.swap = not ns.db.swap
@@ -234,13 +253,13 @@ function ns.ToggleSwap()
   ns.SwapChanged()
 
   if not ns.db.swap then
-    ns.Print("Herb and ore swap off.")
+    ns.Print("Tracking swap off.")
   elseif blocked then
-    ns.Print("Herb and ore swap stays off until you type /reload, because Blizzard blocks it.")
+    ns.Print("Tracking swap stays off until you type /reload, because Blizzard blocks it.")
   elseif ns.SwapWaitReason() == NEEDS_SPELLS then
-    ns.Print("Herb and ore swap needs Find Herbs and Find Minerals.")
+    ns.Print("Tracking swap " .. NEEDS_SPELLS .. ". Tick them in the settings.")
   else
-    ns.Print("Herb and ore swap on.")
+    ns.Print("Tracking swap on.")
   end
 end
 

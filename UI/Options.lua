@@ -11,10 +11,11 @@ local DROPDOWN_WIDTH = 220
 local SLIDER_WIDTH, SLIDER_Y = 250, 3
 
 local NEEDS_GATHERMATE = "Needs GatherMate2 installed and enabled."
-local TIP_TEXT = "Turn on Swap Herbs and Minerals to see herb and ore nodes on the minimap at once."
+local TIP_TEXT = "Turn on Swap Tracking to see herb and ore nodes, or any tracking you tick, on the minimap at once."
 
-local INTRO = "Swaps Find Herbs and Find Minerals while you move, so the minimap shows both, and pings once for "
-  .. "each new node, rare or treasure that shows up on it. Each swap costs a global cooldown.\n\n"
+local INTRO = "Swaps the tracking spells you tick while you move, such as Find Herbs and Find Minerals or Track Beasts "
+  .. "and Track Humanoids, so the minimap shows them all, and pings once for each new node, rare or treasure that "
+  .. "shows up on it. Each swap costs a global cooldown.\n\n"
   .. "Minimap alerts start once a tracking spell is on and you hover a blip near the minimap edge. The tracking "
   .. "menu, the minimap and its blips stay the game's own."
 
@@ -269,14 +270,20 @@ local function IsOn(key)
   return function() return ns.db[key] end
 end
 
+-- Nil falls back to Blizzard's own list of the ticked names.
+local function TypeSelectionText(selections, count)
+  if #selections == 0 then return NONE end
+  if #selections == count then return ALL end
+end
+
 local function BuildSwapRows(panel)
   swapCheckbox = AddCheckboxRow(panel, {
     key = "swap",
-    label = "Swap Herbs and Minerals",
-    help = "Casts Find Herbs and Find Minerals in turn while you move, so the minimap shows both and each new node"
+    label = "Swap Tracking",
+    help = "Casts the ticked tracking spells in turn while you move, so the minimap shows them all and each new node"
       .. " pings. Each swap costs a global cooldown. It waits in combat, while dead, on a flight, in an instance,"
       .. " in a town or inn, while standing still, casting or looting, while an enemy is targeted or under the"
-      .. " cursor and while another tracking is on. Middle-click the minimap button to turn it on or off.",
+      .. " cursor and while an unticked tracking is on. Middle-click the minimap button to turn it on or off.",
     onChange = function(checked)
       ns.ApplySwap()
       if checked then retireSwapTip() end
@@ -287,6 +294,28 @@ local function BuildSwapRows(panel)
   -- on is the feature in use.
   showSwapTip, retireSwapTip = AttachTip(swapCheckbox, TIP_TEXT, HelpTip.Point.RightEdgeCenter)
   if ns.db.swap then retireSwapTip() end
+
+  -- The menu lists the tracking spells this character knows, read on every open. A tick is account-wide, so a spell
+  -- ticked on a hunter stays ticked for the herbalist, who simply does not know it.
+  AddDropdownRow(panel, {
+    key = "swapTracking",
+    label = "Tracking",
+    help = "Which tracking spells the swap casts in turn, in the tracking menu's order. Tick at least two: any"
+      .. " gathering, racial or class tracking, such as Find Herbs, Find Minerals or a hunter's Track Beasts and"
+      .. " Track Humanoids.",
+    setup = function(_, rootDescription)
+      local spells = ns.ReadTracking()
+      if #spells == 0 then rootDescription:CreateTitle(NONE) end
+      for _, info in ipairs(spells) do
+        rootDescription:CreateCheckbox(info.name,
+          function() return ns.db.swapTracking[info.key] end,
+          function() ns.db.swapTracking[info.key] = not ns.db.swapTracking[info.key] or nil end)
+      end
+    end,
+    selectionText = function(selections) return TypeSelectionText(selections, #ns.ReadTracking()) end,
+    isEnabled = IsOn("swap"),
+    indented = true,
+  })
 
   AddDropdownRow(panel, {
     key = "swapInterval",
@@ -357,12 +386,6 @@ local function BuildBlipRows(panel)
     isEnabled = IsOn("blips"),
     indented = true,
   })
-end
-
--- Nil falls back to Blizzard's own list of the ticked names.
-local function TypeSelectionText(selections, count)
-  if #selections == 0 then return NONE end
-  if #selections == count then return ALL end
 end
 
 -- GatherMate2 attaches on its own ADDON_LOADED, before login, so readiness is settled by the time this runs. Its
@@ -462,7 +485,7 @@ local function ReportTypes()
 end
 
 -- calibrate, recalibrate, types and probe are temporary tools for the in-game test, so help leaves them out.
-local HELP = "Type /tra for the settings, /tra swap to turn the herb and ore swap on or off, /tra status to see what "
+local HELP = "Type /tra for the settings, /tra swap to turn the tracking swap on or off, /tra status to see what "
   .. "runs and why the swap waits, /tra test to play the alert, /tra reset to forget every node, /tra minimap to show "
   .. "or hide the minimap button, /tra intro to see the welcome line and the tip again, or /tra help for this list."
 

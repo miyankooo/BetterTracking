@@ -12,9 +12,10 @@ end
 -- What the addon does, where its first step is, and what minimap pings still need from the player, since they
 -- cannot start until a blip is hovered once.
 function ns.PrintWelcome()
-  ns.Print("Pings when a new node, rare or treasure shows up on the minimap, and can swap Find Herbs and Find "
-    .. "Minerals as you move. Open the " .. SurfaceLink(SETTINGS) .. " or type /tra to turn on the herb and ore "
-    .. "swap. Pings start once you turn on Find Herbs or Find Minerals and hover a blip near the minimap edge.")
+  ns.Print("Pings when a new node, rare or treasure shows up on the minimap, and can swap tracking spells such as "
+    .. "Find Herbs and Find Minerals as you move. Open the " .. SurfaceLink(SETTINGS) .. " or type /tra to turn on "
+    .. "the tracking swap. Pings start once you turn on Find Herbs or Find Minerals and hover a blip near the "
+    .. "minimap edge.")
 end
 
 -- /tra intro: the welcome line now, and the tip again at its next chance.
