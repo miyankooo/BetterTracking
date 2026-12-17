@@ -20,8 +20,8 @@ function ns.SwapStatusText()
   -- Each swap spends a global cooldown, so a cooldown is normal running, not a wait.
   local reason = ns.SwapWaitReason()
   if reason and reason ~= ns.SWAP_COOLDOWN then return "Swap waits: " .. reason .. "." end
-  if ns.SwapRunsOnInput() then return "Swapping herbs and minerals on your movement keys." end
-  return "Swapping herbs and minerals."
+  if ns.SwapRunsOnInput() then return "Swapping tracking on your movement keys." end
+  return "Swapping tracking."
 end
 
 -- The last alert's name tells a real node from a false ping, which the sound alone cannot.
@@ -30,7 +30,7 @@ local function FillTooltip(tooltip)
   GameTooltip_AddHighlightLine(tooltip, ns.SwapStatusText())
   if ns.lastAlertName then GameTooltip_AddHighlightLine(tooltip, "Last alert: " .. ns.lastAlertName .. ".") end
   GameTooltip_AddInstructionLine(tooltip, "Left-click to open the settings.")
-  GameTooltip_AddInstructionLine(tooltip, "Middle-click to turn the herb and ore swap on or off.")
+  GameTooltip_AddInstructionLine(tooltip, "Middle-click to turn the tracking swap on or off.")
   GameTooltip_AddInstructionLine(tooltip, ns.db.paused and "Right-click to resume alerts." or "Right-click to pause alerts.")
 end
 

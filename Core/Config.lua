@@ -26,9 +26,11 @@ ns.defaults = {
   gatherMate = false,
   mutedTypes = {},
 
-  -- Herb and ore swap, opt-in because it casts spells and each cast costs a global cooldown.
+  -- Tracking swap, opt-in because it casts spells and each cast costs a global cooldown. swapTracking holds the
+  -- ticked spells: herb and ore by kind, every other by spell ID.
   swap = false,
   swapInterval = 4,
+  swapTracking = { herb = true, ore = true },
 
   -- State without a settings control, so the page's Defaults button leaves it alone.
   paused = false,
@@ -64,11 +66,9 @@ function ns.CanAccess(value)
   return ok and not secret
 end
 
--- Speed is secret where unit stats are restricted, and a secret cannot be compared, so an unknown speed
--- counts as standing still.
+-- GetUnitSpeed is secret in the open world on Forever 1.60.1, while IsPlayerMoving carries no secret tags.
 function ns.IsMoving()
-  local speed = GetUnitSpeed("player")
-  return ns.CanAccess(speed) and speed ~= 0
+  return IsPlayerMoving()
 end
 
 -- Table defaults are copied, so a saved table never aliases the defaults it was filled from. An absent table is

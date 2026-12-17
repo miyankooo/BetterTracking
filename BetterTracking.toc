@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Better Tracking
-## Notes: Swaps herb and ore tracking as you move and pings when a node, rare or GatherMate2 spot shows up.
+## Notes: Swaps herb, ore, hunter or any tracking as you move and pings when a node, rare or GatherMate2 spot shows up.
 ## Author: miyanko
 ## Version: @project-version@
 ## Category: Map
@@ -12,7 +12,7 @@
 # Load order is the dependency order: the libraries build the launcher, Config owns the saved settings, Alert
 # owns the one alert output and the zoning handler both sources share, Probe and Geometry read the minimap,
 # Memory is the node memory both sources share, Scanner is the minimap blip source, GatherMate is the optional
-# GatherMate2 source, Swap alternates herb and ore tracking, and the UI files build on all of them.
+# GatherMate2 source, Swap rotates the ticked tracking spells, and the UI files build on all of them.
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
