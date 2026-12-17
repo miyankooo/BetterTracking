@@ -66,7 +66,8 @@ function ns.CanAccess(value)
   return ok and not secret
 end
 
--- GetUnitSpeed is secret in the open world on Forever 1.60.1, while IsPlayerMoving carries no secret tags.
+-- Speed is secret where unit stats are restricted, and a secret cannot be compared, so an unknown speed
+-- would count as standing still. IsPlayerMoving carries no secret tags.
 function ns.IsMoving()
   return IsPlayerMoving()
 end
